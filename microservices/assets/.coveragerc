@@ -1,0 +1,14 @@
+[run]
+branch = True
+include =
+    ../../cache.py
+    ../../database/assets.py
+    ../../services/assets_management.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Asset Management coverage
