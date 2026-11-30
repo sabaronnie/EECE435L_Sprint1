@@ -1,4 +1,4 @@
-from database.connection import get_db, utc_now
+from database.connection import fetch_dicts, get_db, utc_now
 
 
 NOTIFICATION_SELECT = """SELECT n.*, u.username AS username, u.full_name AS user_full_name
@@ -56,6 +56,25 @@ def insert_notification(data):
          data["severity_level"], utc_now()),
     )
     return get_notification_by_id(cursor.lastrowid)
+
+
+def insert_for_role(role, data):
+    """Notify every active user with a role using two statements, however many users there are."""
+    inserted = get_db().execute(
+        """INSERT INTO notifications (user_id, title, message, notification_type, severity_level, creation_date)
+           SELECT u.user_id, ?, ?, ?, ?, ? FROM users u JOIN roles r USING (role_id)
+           WHERE r.name = ? AND u.account_status = 'Active' ORDER BY u.user_id
+           RETURNING notification_id""",
+        (data["title"], data["message"], data["notification_type"], data["severity_level"], utc_now(), role),
+    ).fetchall()
+    if not inserted:
+        return []
+    # The open write transaction keeps other inserts out, so the new IDs are consecutive.
+    ids = [row[0] for row in inserted]
+    return fetch_dicts(get_db().execute(
+        NOTIFICATION_SELECT + " WHERE n.notification_id BETWEEN ? AND ? ORDER BY n.notification_id",
+        (min(ids), max(ids)),
+    ))
 
 
 def mark_read(notification_id):
