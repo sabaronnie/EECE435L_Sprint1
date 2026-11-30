@@ -1,0 +1,14 @@
+[run]
+branch = True
+include =
+    ../../database/reports.py
+    ../../services/reports_management.py
+    ../../services/analytics.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Security Reports coverage
