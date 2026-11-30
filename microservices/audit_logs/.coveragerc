@@ -1,0 +1,13 @@
+[run]
+branch = True
+include =
+    ../../database/logs.py
+    ../../services/audit_logging.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Security Audit Logging coverage
