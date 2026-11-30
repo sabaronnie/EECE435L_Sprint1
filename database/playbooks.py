@@ -1,4 +1,4 @@
-from database.connection import get_db, utc_now
+from database.connection import fetch_dicts, get_db, utc_now
 
 
 PLAYBOOK_SELECT = """SELECT p.*, u.username AS created_by_username, u.full_name AS created_by_name,
@@ -7,6 +7,17 @@ PLAYBOOK_SELECT = """SELECT p.*, u.username AS created_by_username, u.full_name 
                             (SELECT COUNT(*) FROM response_actions ra
                              WHERE ra.playbook_id = p.playbook_id AND ra.status = 'Completed') AS completed_actions
                      FROM playbooks p LEFT JOIN users u ON p.created_by = u.user_id"""
+
+
+# Counts every playbook's actions in one pass instead of running two subqueries per playbook.
+PLAYBOOK_LIST_SELECT = """SELECT p.*, u.username AS created_by_username, u.full_name AS created_by_name,
+                                 COALESCE(ra.action_count, 0) AS action_count,
+                                 COALESCE(ra.completed_actions, 0) AS completed_actions
+                          FROM playbooks p LEFT JOIN users u ON p.created_by = u.user_id
+                          LEFT JOIN (SELECT playbook_id, COUNT(*) AS action_count,
+                                            SUM(status = 'Completed') AS completed_actions
+                                     FROM response_actions GROUP BY playbook_id) ra
+                              ON ra.playbook_id = p.playbook_id"""
 
 
 def create_table(conn):
@@ -28,8 +39,7 @@ def get_playbook_by_id(playbook_id):
 
 
 def get_playbooks():
-    rows = get_db().execute(PLAYBOOK_SELECT + " ORDER BY p.playbook_id").fetchall()
-    return [dict(row) for row in rows]
+    return fetch_dicts(get_db().execute(PLAYBOOK_LIST_SELECT + " ORDER BY p.playbook_id"))
 
 
 def insert_playbook(data, created_by):
