@@ -1,0 +1,19 @@
+[run]
+branch = True
+include =
+    ../../auth.py
+    ../../rate_limit.py
+    ../../runtime.py
+    ../../database/users.py
+    ../../database/auth_sessions.py
+    ../../database/mfa.py
+    ../../services/users_management.py
+    ../../services/mfa_management.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Users and Identity Management coverage
