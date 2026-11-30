@@ -1,6 +1,6 @@
 """User table and parameterized queries, following Lab 5."""
 
-from database.connection import get_db, utc_now
+from database.connection import fetch_dicts, get_db, utc_now
 
 
 def create_table(conn):
@@ -19,7 +19,19 @@ def create_table(conn):
     )""")
 
 
+PUBLIC_FIELDS = (
+    "user_id", "full_name", "username", "email", "department", "role",
+    "account_status", "created_at", "last_login_at",
+)
+
+
 class UserRepository:
+    # Only the public columns, so listing users never loads password hashes.
+    PUBLIC_SELECT = """SELECT u.user_id, u.full_name, u.username, u.email, d.name AS department,
+                              r.name AS role, u.account_status, u.created_at, u.last_login_at
+                       FROM users u JOIN roles r USING (role_id)
+                       JOIN departments d USING (department_id)"""
+
     SELECT = """SELECT u.*, r.name AS role, d.name AS department
                 FROM users u JOIN roles r USING (role_id)
                 JOIN departments d USING (department_id)"""
@@ -35,8 +47,8 @@ class UserRepository:
             self.SELECT + " WHERE u.username = ? OR u.email = ?", (identifier, identifier)
         ).fetchone()
 
-    def all(self):
-        return get_db().execute(self.SELECT + " ORDER BY u.user_id").fetchall()
+    def all_public(self):
+        return fetch_dicts(get_db().execute(self.PUBLIC_SELECT + " ORDER BY u.user_id"))
 
     def active_by_role(self, role):
         return get_db().execute(
@@ -64,8 +76,4 @@ class UserRepository:
 
 
 def public_user(user):
-    fields = (
-        "user_id", "full_name", "username", "email", "department", "role",
-        "account_status", "created_at", "last_login_at",
-    )
-    return {field: user[field] for field in fields}
+    return {field: user[field] for field in PUBLIC_FIELDS}
