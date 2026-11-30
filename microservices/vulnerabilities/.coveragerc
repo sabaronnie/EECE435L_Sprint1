@@ -1,0 +1,14 @@
+[run]
+branch = True
+include =
+    ../../database/vulnerabilities.py
+    ../../services/vulnerabilities_management.py
+    ../../services/remediation.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Vulnerability Management coverage
