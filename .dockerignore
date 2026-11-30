@@ -1,0 +1,20 @@
+# Allow only what the images need, so secrets and local databases can never be copied in.
+*
+!requirements.txt
+!app.py
+!auth.py
+!cache.py
+!config.py
+!errors.py
+!rate_limit.py
+!redis_client.py
+!runtime.py
+!service_registry.py
+!validation.py
+!database
+!services
+!scripts/hold_database_lock.py
+!microservices/*/wsgi.py
+**/__pycache__
+**/*.py[cod]
+**/*.db
