@@ -1,4 +1,4 @@
-from database.connection import get_db, utc_now
+from database.connection import fetch_dicts, get_db, utc_now
 
 
 INCIDENT_SELECT = """SELECT i.*, reporter.username AS reporter_username,
@@ -28,6 +28,7 @@ def create_table(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_incidents_reporter ON incidents(reporter_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_incidents_asset ON incidents(asset_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_incidents_analyst ON incidents(assigned_analyst_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_incidents_created ON incidents(creation_date)")
 
 
 def get_incident_by_id(incident_id):
@@ -36,7 +37,7 @@ def get_incident_by_id(incident_id):
 
 
 def get_incidents():
-    return [dict(row) for row in get_db().execute(INCIDENT_SELECT + " ORDER BY i.incident_id").fetchall()]
+    return fetch_dicts(get_db().execute(INCIDENT_SELECT + " ORDER BY i.incident_id"))
 
 
 def insert_incident(data):
