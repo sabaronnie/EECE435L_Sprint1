@@ -1,24 +1,45 @@
 """Notification and alert logic. HTTP routes are defined in app.py."""
 
+import uuid
+
+from flask import current_app
+
 from auth import ANALYST, check_notification_owner
-from database import notifications
+from database import notification_deliveries, notifications
 from database.logs import record_activity
 from database.users import UserRepository
 from errors import ApiError
 import validation
 
 
+EXTERNAL_TYPES = ("Security Alert", "Vulnerability Alert")
+
+
+def queue_external_delivery(notification):
+    """Queue critical incident and vulnerability alerts for the provider in the same transaction."""
+    if (current_app.config["NOTIFICATION_PROVIDER_ENABLED"] and notification["severity_level"] == "Critical"
+            and notification["notification_type"] in EXTERNAL_TYPES):
+        notification_deliveries.queue_delivery(notification["notification_id"], uuid.uuid4().hex)
+
+
 def notify(user_id, title, message, notification_type, severity):
     """Queue a notification inside the caller's transaction; the caller's activity record commits it."""
-    return notifications.insert_notification({
+    notification = notifications.insert_notification({
         "user_id": user_id, "title": title, "message": message,
         "notification_type": notification_type, "severity_level": severity,
     })
+    queue_external_delivery(notification)
+    return notification
 
 
 def notify_role(role, title, message, notification_type, severity):
-    return [notify(user["user_id"], title, message, notification_type, severity)
-            for user in UserRepository().active_by_role(role)]
+    created = notifications.insert_for_role(role, {
+        "title": title, "message": message,
+        "notification_type": notification_type, "severity_level": severity,
+    })
+    for notification in created:
+        queue_external_delivery(notification)
+    return created
 
 
 def find_notification(notification_id):
@@ -33,6 +54,7 @@ def create_notification(data, actor):
     if UserRepository().by_id(data["user_id"]) is None:
         raise ApiError("Notification recipient does not exist")
     notification = notifications.insert_notification(data)
+    queue_external_delivery(notification)
     record_activity(actor, "NOTIFICATION_CREATED",
                     f"Sent {notification['notification_type']} notification {notification['notification_id']} "
                     f"to user {notification['user_id']}",
