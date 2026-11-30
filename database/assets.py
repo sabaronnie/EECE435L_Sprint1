@@ -22,6 +22,7 @@ def create_table(conn):
         status TEXT NOT NULL DEFAULT 'Active' CHECK (status IN ('Active', 'Inactive', 'Under Maintenance'))
     )""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_assets_owner ON assets(owner_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_assets_ip ON assets(ip_address)")
 
 
 def get_asset_by_id(asset_id):
