@@ -1,0 +1,9 @@
+-r requirements.txt
+coverage>=7.6,<8
+line_profiler>=5,<6
+memory_profiler>=0.61,<1
+psutil>=6,<8
+pybuilder>=0.13.17,<0.14
+pytest>=8.3,<10
+setuptools>=76,<81
+wheel>=0.45,<1
