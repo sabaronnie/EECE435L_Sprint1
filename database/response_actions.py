@@ -1,4 +1,4 @@
-from database.connection import get_db
+from database.connection import get_db, utc_now
 
 
 ACTION_SELECT = """SELECT ra.*, u.username AS assigned_username, u.full_name AS assigned_user_name
@@ -17,6 +17,11 @@ def create_table(conn):
         UNIQUE (playbook_id, step_number)
     )""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_actions_user ON response_actions(assigned_user_id)")
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(response_actions)").fetchall()}
+    if "status_changed_at" not in columns:
+        # Sprint I did not record this time, so waiting is measured from the upgrade.
+        conn.execute("ALTER TABLE response_actions ADD COLUMN status_changed_at TEXT")
+        conn.execute("UPDATE response_actions SET status_changed_at = ?", (utc_now(),))
 
 
 def get_action_by_id(action_id):
@@ -42,9 +47,10 @@ def unfinished_earlier_steps(playbook_id, step_number):
 
 def insert_action(playbook_id, data):
     cursor = get_db().execute(
-        """INSERT INTO response_actions (playbook_id, action_description, step_number, assigned_user_id)
-           VALUES (?, ?, ?, ?)""",
-        (playbook_id, data["action_description"], data["step_number"], data["assigned_user_id"]),
+        """INSERT INTO response_actions
+           (playbook_id, action_description, step_number, assigned_user_id, status_changed_at)
+           VALUES (?, ?, ?, ?, ?)""",
+        (playbook_id, data["action_description"], data["step_number"], data["assigned_user_id"], utc_now()),
     )
     return get_action_by_id(cursor.lastrowid)
 

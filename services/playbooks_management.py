@@ -114,6 +114,8 @@ def update_action_status(action_id, data, actor):
         earlier = response_actions.unfinished_earlier_steps(action["playbook_id"], action["step_number"])
         if earlier:
             raise ApiError("Earlier response steps must be completed first", 409, details={"unfinished_steps": earlier})
+        # Stalled-work alerts measure waiting time from here.
+        updates["status_changed_at"] = utc_now()
     if updates.get("assigned_user_id") is not None:
         check_assignee(updates["assigned_user_id"])
     assignee = updates.get("assigned_user_id", action["assigned_user_id"])
