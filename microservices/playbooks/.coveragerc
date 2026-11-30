@@ -1,0 +1,16 @@
+[run]
+branch = True
+include =
+    ../../database/playbooks.py
+    ../../database/response_actions.py
+    ../../services/playbooks_management.py
+    ../../services/recommendations.py
+    ../../services/workflow_alerts.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Security Playbook and Response Automation coverage
