@@ -1,4 +1,4 @@
-from database.connection import get_db, utc_now
+from database.connection import fetch_dicts, get_db, prefix_range, utc_now
 
 
 VULNERABILITY_SELECT = """SELECT v.*, a.asset_name AS affected_asset_name
@@ -23,6 +23,7 @@ def create_table(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_vulnerabilities_asset ON vulnerabilities(affected_asset_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_vulnerabilities_severity ON vulnerabilities(severity_level)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_vulnerabilities_status ON vulnerabilities(status)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_vulnerabilities_cve ON vulnerabilities(cve_identifier)")
 
 
 def get_vulnerability_by_id(vulnerability_id):
@@ -47,6 +48,12 @@ def search_vulnerabilities(filters):
     values = []
     for field, value in filters.items():
         column = columns[field]
+        if field == "cve_identifier" and value.upper().startswith("CVE-"):
+            # Stored identifiers are upper case and contain "CVE-" only at the start, so a
+            # search beginning with it is a prefix search, which can use an index.
+            conditions.append(f"{column} >= ? AND {column} < ?")
+            values.extend(prefix_range(value.upper()))
+            continue
         if field in ("cve_identifier", "asset_name"):
             conditions.append(f"instr(lower({column}), lower(?)) > 0")
         else:
@@ -54,6 +61,19 @@ def search_vulnerabilities(filters):
         values.append(value)
     query = VULNERABILITY_SELECT + " WHERE " + " AND ".join(conditions) + " ORDER BY v.vulnerability_id"
     return [dict(row) for row in get_db().execute(query, values).fetchall()]
+
+
+def get_remediation_candidates():
+    """Unresolved vulnerabilities with the asset context used to prioritize them."""
+    return fetch_dicts(get_db().execute(
+        """SELECT v.vulnerability_id, v.title, v.cve_identifier, v.cvss_score, v.severity_level,
+                  v.status, v.creation_date, v.affected_asset_id, a.asset_name, a.criticality_level,
+                  a.status AS asset_status,
+                  (SELECT COUNT(*) FROM incidents i WHERE i.asset_id = v.affected_asset_id
+                   AND i.status NOT IN ('Resolved', 'Closed')) AS active_incidents
+           FROM vulnerabilities v JOIN assets a ON v.affected_asset_id = a.asset_id
+           WHERE v.status NOT IN ('Resolved', 'Closed')"""
+    ))
 
 
 def insert_vulnerability(data):
