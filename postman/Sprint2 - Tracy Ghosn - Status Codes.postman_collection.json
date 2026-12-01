@@ -1,0 +1,702 @@
+{
+  "info": {
+    "_postman_id": "9f3ae051-4173-455a-9773-cb835ff2de9e",
+    "name": "Sprint II - Tracy Ghosn - HTTP Status Codes (Services 4-6)",
+    "description": "Requirement 5 evidence for services 4-6 against the Docker Compose deployment. Set the three collection variables to tokens from POST /api/RonnieSaba/users/login (administrator, security analyst, auditor).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Service 4 - Threat Intelligence",
+      "item": [
+        {
+          "name": "[400] Create threat with an empty value",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5104/api/TracyGhosn/threats",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5104",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "threats"
+              ]
+            },
+            "description": "Expected 400: empty or invalid indicator.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"threat_type\": \"IP\",\n  \"threat_value\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[401] List without a token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5104/api/TracyGhosn/threats",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5104",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "threats"
+              ]
+            },
+            "description": "Expected 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[403] Search as an auditor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5104/api/TracyGhosn/threats/search",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5104",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "threats",
+                "search"
+              ]
+            },
+            "description": "Expected 403: search is for administrators and analysts.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[404] Get a threat that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5104/api/TracyGhosn/threats/99999",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5104",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "threats",
+                "99999"
+              ]
+            },
+            "description": "Expected 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[500] Injected server fault",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Fault-Injection",
+                "value": "error"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5104/api/TracyGhosn/threats",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5104",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "threats"
+              ]
+            },
+            "description": "Expected 500. Needs ENABLE_FAULT_INJECTION=true in .env, then docker compose up -d.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[503] Database locked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5104/api/TracyGhosn/threats",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5104",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "threats"
+              ]
+            },
+            "description": "Expected 503. Hold the database lock first: docker compose exec -d audit-logs python scripts/hold_database_lock.py --seconds 25",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Service 5 - Security Audit Logging",
+      "item": [
+        {
+          "name": "[400] Search with an invalid date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5105/api/TracyGhosn/logs/search?date=not-a-date",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5105",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "logs",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "not-a-date"
+                }
+              ]
+            },
+            "description": "Expected 400.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[401] List without a token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5105/api/TracyGhosn/logs",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5105",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "logs"
+              ]
+            },
+            "description": "Expected 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[403] List as an analyst",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5105/api/TracyGhosn/logs",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5105",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "logs"
+              ]
+            },
+            "description": "Expected 403: the full log list is for administrators and auditors.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[404] Get a log record that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5105/api/TracyGhosn/logs/99999",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5105",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "logs",
+                "99999"
+              ]
+            },
+            "description": "Expected 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[500] Injected server fault",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Fault-Injection",
+                "value": "error"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5105/api/TracyGhosn/logs",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5105",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "logs"
+              ]
+            },
+            "description": "Expected 500. Needs ENABLE_FAULT_INJECTION=true in .env, then docker compose up -d.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[503] Database locked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5105/api/TracyGhosn/logs",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5105",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "logs"
+              ]
+            },
+            "description": "Expected 503. Hold the database lock first: docker compose exec -d audit-logs python scripts/hold_database_lock.py --seconds 25",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Service 6 - Security Reports",
+      "item": [
+        {
+          "name": "[400] Analytics with days=abc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5106/api/TracyGhosn/reports/analytics?days=abc",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5106",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "reports",
+                "analytics"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "abc"
+                }
+              ]
+            },
+            "description": "Expected 400.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[401] Summary without a token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5106/api/TracyGhosn/reports/summary",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5106",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "reports",
+                "summary"
+              ]
+            },
+            "description": "Expected 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[403] Summary as an analyst",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5106/api/TracyGhosn/reports/summary",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5106",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "reports",
+                "summary"
+              ]
+            },
+            "description": "Expected 403: reports are for administrators and auditors.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[404] A report that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5106/api/TracyGhosn/reports/doesnotexist",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5106",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "reports",
+                "doesnotexist"
+              ]
+            },
+            "description": "Expected 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[500] Injected server fault",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Fault-Injection",
+                "value": "error"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5106/api/TracyGhosn/reports/summary",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5106",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "reports",
+                "summary"
+              ]
+            },
+            "description": "Expected 500. Needs ENABLE_FAULT_INJECTION=true in .env, then docker compose up -d.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[503] Database locked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5106/api/TracyGhosn/reports/summary",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5106",
+              "path": [
+                "api",
+                "TracyGhosn",
+                "reports",
+                "summary"
+              ]
+            },
+            "description": "Expected 503. Hold the database lock first: docker compose exec -d audit-logs python scripts/hold_database_lock.py --seconds 25",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2t_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "s2t_admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "s2t_analyst_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "s2t_auditor_token",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

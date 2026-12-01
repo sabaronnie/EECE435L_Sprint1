@@ -1,0 +1,805 @@
+{
+  "info": {
+    "_postman_id": "f73ce320-69b5-46e8-96a6-a5536c35c207",
+    "name": "Sprint II - Ronnie Saba - HTTP Status Codes (Services 1-3)",
+    "description": "Requirement 5 evidence for services 1-3 against the Docker Compose deployment. Import the matching environment, set s2_admin_password and s2_user_password, send the two Setup requests (they store the tokens), then send each request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Log in as Ronnie Saba (administrator)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5101/api/RonnieSaba/users/login",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5101",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "users",
+                "login"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"ronniesaba\",\n  \"password\": \"{{s2_admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.environment.set('s2_admin_token', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Rayan Saba (regular user)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5101/api/RonnieSaba/users/login",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5101",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "users",
+                "login"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"rayansaba\",\n  \"password\": \"{{s2_user_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.environment.set('s2_user_token', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Service 1 - Users and Identity Management",
+      "item": [
+        {
+          "name": "[400] Register with weak password and missing fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5101/api/RonnieSaba/users/register",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5101",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "users",
+                "register"
+              ]
+            },
+            "description": "Expected 400: missing required fields.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"x\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[401] List without a token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5101/api/RonnieSaba/users",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5101",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "users"
+              ]
+            },
+            "description": "Expected 401: no Authorization header.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[403] List as a regular user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5101/api/RonnieSaba/users",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5101",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "users"
+              ]
+            },
+            "description": "Expected 403: User list is only for administrators and auditors.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[404] Get a record that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5101/api/RonnieSaba/users/nosuchuser",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5101",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "users",
+                "nosuchuser"
+              ]
+            },
+            "description": "Expected 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[500] Injected server fault",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Fault-Injection",
+                "value": "error"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5101/api/RonnieSaba/users",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5101",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "users"
+              ]
+            },
+            "description": "Expected 500. Requires ENABLE_FAULT_INJECTION=true in .env, then docker compose up -d.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[503] Database locked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5101/api/RonnieSaba/users",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5101",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "users"
+              ]
+            },
+            "description": "Expected 503. Before sending, hold the database lock for 20 seconds from the repository root: docker compose exec -d users python scripts/hold_database_lock.py --seconds 20",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Service 2 - Asset Management",
+      "item": [
+        {
+          "name": "[400] Create asset with invalid IP address",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5102/api/RonnieSaba/assets",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5102",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "assets"
+              ]
+            },
+            "description": "Expected 400: invalid request body.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Server\",\n  \"ip_address\": \"999.1.1.1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[401] List without a token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5102/api/RonnieSaba/assets",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5102",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "assets"
+              ]
+            },
+            "description": "Expected 401: no Authorization header.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[403] List as a regular user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5102/api/RonnieSaba/assets",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5102",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "assets"
+              ]
+            },
+            "description": "Expected 403: Asset list is only for administrators and auditors.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[404] Get a record that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5102/api/RonnieSaba/assets/99999",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5102",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "assets",
+                "99999"
+              ]
+            },
+            "description": "Expected 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[500] Injected server fault",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Fault-Injection",
+                "value": "error"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5102/api/RonnieSaba/assets",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5102",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "assets"
+              ]
+            },
+            "description": "Expected 500. Requires ENABLE_FAULT_INJECTION=true in .env, then docker compose up -d.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[503] Database locked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5102/api/RonnieSaba/assets",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5102",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "assets"
+              ]
+            },
+            "description": "Expected 503. Before sending, hold the database lock for 20 seconds from the repository root: docker compose exec -d users python scripts/hold_database_lock.py --seconds 20",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Service 3 - Incident Management",
+      "item": [
+        {
+          "name": "[400] Create incident with a title that is too short",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5103/api/RonnieSaba/incidents",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5103",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "incidents"
+              ]
+            },
+            "description": "Expected 400: missing required fields.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[401] List without a token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5103/api/RonnieSaba/incidents",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5103",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "incidents"
+              ]
+            },
+            "description": "Expected 401: no Authorization header.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[403] List as a regular user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5103/api/RonnieSaba/incidents",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5103",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "incidents"
+              ]
+            },
+            "description": "Expected 403: Full incident list is only for administrators and auditors.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[404] Get a record that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5103/api/RonnieSaba/incidents/99999",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5103",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "incidents",
+                "99999"
+              ]
+            },
+            "description": "Expected 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[500] Injected server fault",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Fault-Injection",
+                "value": "error"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:5103/api/RonnieSaba/incidents",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5103",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "incidents"
+              ]
+            },
+            "description": "Expected 500. Requires ENABLE_FAULT_INJECTION=true in .env, then docker compose up -d.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[503] Database locked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:5103/api/RonnieSaba/incidents",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "5103",
+              "path": [
+                "api",
+                "RonnieSaba",
+                "incidents"
+              ]
+            },
+            "description": "Expected 503. Before sending, hold the database lock for 20 seconds from the repository root: docker compose exec -d users python scripts/hold_database_lock.py --seconds 20",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s2_admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
