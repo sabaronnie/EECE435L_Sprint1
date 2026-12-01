@@ -1,13 +1,15 @@
 """Expiring bearer sessions and role/ownership checks."""
 
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from hashlib import sha256
 
-from flask import g, request
+from flask import current_app, g, request
 
 from database import get_db
 from database.connection import utc_now
 from database.incidents import get_incident_by_id
+from database.mfa import get_enabled_factor
 from database.notifications import get_notification_by_id
 from database.users import UserRepository
 from errors import ApiError
@@ -25,6 +27,7 @@ def token_hash(token):
 def authenticate():
     g.actor = None
     g.session_id = None
+    g.mfa_verified_at = None
     header = request.headers.get("Authorization")
     if header is None:
         return
@@ -40,6 +43,7 @@ def authenticate():
         raise ApiError("Invalid or expired authentication token", 401)
     g.actor = actor
     g.session_id = session["session_id"]
+    g.mfa_verified_at = session["mfa_verified_at"]
 
 
 def require_roles(*roles):
@@ -69,6 +73,28 @@ def login_required(view):
 def admin_required(view):
     """Allow only an authenticated security administrator."""
     return roles_required(ADMIN)(view)
+
+
+def require_recent_mfa():
+    """Enrolled users must have verified this session recently; enrollment itself can be enforced."""
+    if get_enabled_factor(g.actor["user_id"]) is None:
+        if current_app.config["MFA_ENFORCED"]:
+            raise ApiError("Enroll in multi-factor authentication before performing this operation", 403)
+        return
+    oldest = (datetime.now(timezone.utc) - timedelta(
+        seconds=current_app.config["MFA_STEP_UP_SECONDS"]
+    )).isoformat(timespec="microseconds")
+    if g.mfa_verified_at is None or g.mfa_verified_at < oldest:
+        raise ApiError("A recent multi-factor verification is required for this operation", 403)
+
+
+def recent_mfa_required(view):
+    """After a role wrapper, protect a sensitive operation with a second factor."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        require_recent_mfa()
+        return view(*args, **kwargs)
+    return wrapped
 
 
 def registration_allowed(view):

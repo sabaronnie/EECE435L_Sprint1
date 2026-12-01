@@ -1,8 +1,8 @@
 """Flask app setup shared by the project services."""
 
 import os
-from pathlib import Path
 import sqlite3
+import time
 
 import click
 from flask import Flask, g, jsonify, request
@@ -13,79 +13,62 @@ from werkzeug.security import generate_password_hash
 from auth import (
     ADMIN, ANALYST, AUDITOR, REGULAR, admin_required, login_required,
     incident_access_required, notification_access_required, own_notifications_required,
-    own_profile_required, registration_allowed, roles_required,
+    own_profile_required, recent_mfa_required, registration_allowed, roles_required,
 )
+import config
 from database import close_db, create_db_tables, get_db
+from database.connection import rollback_db
 from database.logs import record_activity
-from errors import ApiError
-from services import (
-    audit_logging, assets_management, incidents_management, notifications_management,
-    playbooks_management, reports_management, threats_management, users_management,
-    vulnerabilities_management,
+from errors import ApiError, database_unavailable, error_response
+from rate_limit import rate_limited
+import runtime
+from service_registry import (
+    ACTIONS_URL, ASSETS_URL, INCIDENTS_URL, LOGS_URL, NOTIFICATIONS_URL, PLAYBOOKS_URL,
+    REPORTS_URL, THREATS_URL, USERS_URL, VULNERABILITIES_URL, service_title,
 )
-
-USERS_URL = "/api/RonnieSaba/users"
-ASSETS_URL = "/api/RonnieSaba/assets"
-INCIDENTS_URL = "/api/RonnieSaba/incidents"
-THREATS_URL = "/api/TracyGhosn/threats"
-LOGS_URL = "/api/TracyGhosn/logs"
-REPORTS_URL = "/api/TracyGhosn/reports"
-VULNERABILITIES_URL = "/api/FaridAbiDoumit/vulnerabilities"
-NOTIFICATIONS_URL = "/api/FaridAbiDoumit/notifications"
-PLAYBOOKS_URL = "/api/FaridAbiDoumit/playbooks"
-ACTIONS_URL = "/api/FaridAbiDoumit/actions"
+from services import (
+    analytics, audit_logging, assets_management, incidents_management, mfa_management,
+    notification_provider, notifications_management, playbooks_management, recommendations,
+    remediation, reports_management, threat_feed, threats_management, users_management,
+    vulnerabilities_management, workflow_alerts,
+)
 
 
 app = Flask(__name__)
 app.config.from_mapping(
-    DATABASE=os.environ.get("DATABASE_PATH", str(Path(__file__).parent / "instance" / "database.db")),
     MAX_CONTENT_LENGTH=16 * 1024,
     TOKEN_TTL_SECONDS=3 * 24 * 60 * 60,
     DUMMY_PASSWORD_HASH=generate_password_hash("Dummy-check-only-1!", method="scrypt"),
+    **config.load_settings(),
 )
 origins = [origin.strip() for origin in os.environ.get("CORS_ORIGINS", "").split(",") if origin.strip()]
 if origins:
     CORS(app, resources={r"/api/*": {"origins": origins}})
 app.teardown_appcontext(close_db)
+runtime.init_app(app)
 with app.app_context():
     create_db_tables()
 
 
 @app.errorhandler(ApiError)
 def api_error(error):
-    get_db().rollback()
+    rollback_db()
     if error.code in (401, 403) and not request.path.startswith(USERS_URL + "/login"):
-        if request.path.startswith(INCIDENTS_URL):
-            service_name = "Incident Management"
-        elif request.path.startswith(ASSETS_URL):
-            service_name = "Asset Management"
-        elif request.path.startswith(THREATS_URL):
-            service_name = "Threat Intelligence"
-        elif request.path.startswith(LOGS_URL):
-            service_name = "Security Audit Logging"
-        elif request.path.startswith(REPORTS_URL):
-            service_name = "Security Reports"
-        elif request.path.startswith(VULNERABILITIES_URL):
-            service_name = "Vulnerability Management"
-        elif request.path.startswith(NOTIFICATIONS_URL):
-            service_name = "Notification and Alert Management"
-        elif request.path.startswith((PLAYBOOKS_URL, ACTIONS_URL)):
-            service_name = "Security Playbook and Response Automation"
-        else:
-            service_name = "Users and Identity Management"
         action = "AUTHENTICATION_FAILED" if error.code == 401 else "PERMISSION_DENIED"
-        record_activity(getattr(g, "actor", None), action,
-                        f"HTTP {error.code}: {request.method} {request.path}", "Warning",
-                        related_service=service_name)
-    body = {"status": "error", "message": error.message}
-    if error.details is not None:
-        body["details"] = error.details
-    return jsonify(body), error.code
+        try:
+            record_activity(getattr(g, "actor", None), action,
+                            f"HTTP {error.code}: {request.method} {request.path}", "Warning",
+                            related_service=service_title(request.path))
+        except sqlite3.Error:
+            # The request is refused either way, so a failed audit write must not change the response.
+            rollback_db()
+            app.logger.exception("Request %s: could not record %s", g.get("request_id"), action)
+    return error_response(error.message, error.code, error.details, error.headers)
 
 
 @app.errorhandler(sqlite3.IntegrityError)
 def database_error(error):
-    get_db().rollback()
+    rollback_db()
     if "UNIQUE constraint failed: threats.threat_type, threats.threat_value" in str(error):
         message = "A threat indicator with this type and value already exists"
     elif "UNIQUE constraint failed: response_actions.playbook_id, response_actions.step_number" in str(error):
@@ -103,24 +86,41 @@ def database_error(error):
             message = "User is still linked to other records and cannot be deleted"
     else:
         message = "The change conflicts with a database rule"
-    return jsonify(status="error", message=message), 409
+    return error_response(message, 409)
+
+
+@app.errorhandler(sqlite3.OperationalError)
+def database_operation_error(error):
+    """A locked or unreachable database is a temporary 503; any other database fault is a 500."""
+    if not database_unavailable(error):
+        return server_error(error)
+    rollback_db()
+    app.logger.exception("Request %s failed: database unavailable", g.get("request_id"))
+    return error_response("The service is temporarily unavailable. Please try again later", 503,
+                          headers={"Retry-After": "5"})
 
 
 @app.errorhandler(HTTPException)
 def http_error(error):
-    get_db().rollback()
-    return jsonify(status="error", message=error.description), error.code
+    rollback_db()
+    return error_response(error.description, error.code)
 
 
 @app.errorhandler(Exception)
 def server_error(error):
-    get_db().rollback()
-    app.logger.exception("Request failed")
-    return jsonify(status="error", message="An unexpected server error occurred"), 500
+    # Full details go only to the server log, linked to the response by its request ID.
+    rollback_db()
+    app.logger.error("Request %s failed", g.get("request_id"), exc_info=error)
+    return error_response("An unexpected server error occurred", 500)
 
 
 @app.after_request
 def response_headers(response):
+    if g.get("request_id"):
+        response.headers["X-Request-ID"] = g.request_id
+    if g.get("cache_status"):
+        response.headers["X-Cache"] = g.cache_status
+    response.headers.update(g.get("rate_limit_headers", {}))
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
@@ -134,6 +134,7 @@ def register_user():
 
 
 @app.route(USERS_URL + "/login", methods=["POST"])
+@rate_limited("login")
 def login_user():
     result = users_management.login_user(request.get_json())
     return jsonify(status="success", message="Authentication successful", **result)
@@ -144,6 +145,46 @@ def login_user():
 def logout_user():
     users_management.logout_user(g.session_id, g.actor)
     return jsonify(status="success", message="Logged out successfully")
+
+
+@app.route(USERS_URL + "/mfa", methods=["GET"])
+@admin_required
+def get_mfa_status():
+    return jsonify(status="success", mfa=mfa_management.status(g.actor))
+
+
+@app.route(USERS_URL + "/mfa/enroll", methods=["POST"])
+@admin_required
+@rate_limited("mfa")
+def enroll_mfa():
+    enrollment = mfa_management.enroll(request.get_json(), g.actor)
+    return jsonify(status="success", message="Add this secret to an authenticator app, then confirm a code",
+                   enrollment=enrollment), 201
+
+
+@app.route(USERS_URL + "/mfa/confirm", methods=["POST"])
+@admin_required
+@rate_limited("mfa")
+def confirm_mfa():
+    mfa_management.confirm(request.get_json(), g.actor, g.session_id)
+    return jsonify(status="success", message="Multi-factor authentication enabled")
+
+
+@app.route(USERS_URL + "/mfa/verify", methods=["POST"])
+@admin_required
+@rate_limited("mfa")
+def verify_mfa():
+    valid_for = mfa_management.verify(request.get_json(), g.actor, g.session_id)
+    return jsonify(status="success", message="Multi-factor verification successful",
+                   valid_for_seconds=valid_for)
+
+
+@app.route(USERS_URL + "/mfa/disable", methods=["POST"])
+@admin_required
+@rate_limited("mfa")
+def disable_mfa():
+    mfa_management.disable(request.get_json(), g.actor)
+    return jsonify(status="success", message="Multi-factor authentication disabled")
 
 
 @app.route(USERS_URL, methods=["GET"])
@@ -170,6 +211,7 @@ def update_user(user_id):
 
 @app.route(USERS_URL + "/<int:user_id>", methods=["DELETE"])
 @admin_required
+@recent_mfa_required
 def delete_user(user_id):
     users_management.delete_user(user_id, g.actor)
     return jsonify(status="success", message="User deleted successfully")
@@ -177,6 +219,7 @@ def delete_user(user_id):
 
 @app.route(USERS_URL + "/<int:user_id>/role", methods=["PUT"])
 @admin_required
+@recent_mfa_required
 def change_role(user_id):
     user = users_management.change_role(user_id, request.get_json(), g.actor)
     return jsonify(status="success", message="User role updated successfully", user=user)
@@ -184,6 +227,7 @@ def change_role(user_id):
 
 @app.route(USERS_URL + "/<int:user_id>/status", methods=["PUT"])
 @admin_required
+@recent_mfa_required
 def change_status(user_id):
     user = users_management.change_status(user_id, request.get_json(), g.actor)
     return jsonify(status="success", message="Account status updated successfully", user=user)
@@ -253,6 +297,19 @@ def create_threat():
 @roles_required(ADMIN, ANALYST)
 def search_threats():
     return jsonify(status="success", threats=threats_management.search_threats(request.args.to_dict()))
+
+
+@app.route(THREATS_URL + "/feed/import", methods=["POST"])
+@admin_required
+def import_threat_feed():
+    result = threat_feed.import_feed(g.actor)
+    return jsonify(status="success", message="Threat feed imported successfully", result=result)
+
+
+@app.route(THREATS_URL + "/<int:threat_id>/enrichments", methods=["GET"])
+@roles_required(ADMIN, ANALYST, AUDITOR)
+def get_threat_enrichments(threat_id):
+    return jsonify(status="success", threat=threat_feed.get_enrichments(threat_id))
 
 
 @app.route(THREATS_URL + "/<int:threat_id>", methods=["GET"])
@@ -349,6 +406,12 @@ def activity_report():
     return jsonify(status="success", report=reports_management.activity_report())
 
 
+@app.route(REPORTS_URL + "/analytics", methods=["GET"])
+@roles_required(ADMIN, AUDITOR)
+def security_analytics():
+    return jsonify(status="success", report=analytics.security_analytics(request.args.to_dict()))
+
+
 @app.route(VULNERABILITIES_URL, methods=["POST"])
 @admin_required
 def create_vulnerability():
@@ -367,6 +430,13 @@ def list_vulnerabilities():
 def search_vulnerabilities():
     vulnerabilities = vulnerabilities_management.search_vulnerabilities(request.args.to_dict())
     return jsonify(status="success", vulnerabilities=vulnerabilities)
+
+
+@app.route(VULNERABILITIES_URL + "/recommendations", methods=["GET"])
+@roles_required(ADMIN, ANALYST, AUDITOR)
+def recommend_remediation():
+    result = remediation.recommend_remediation(request.args.to_dict())
+    return jsonify(status="success", **result)
 
 
 @app.route(VULNERABILITIES_URL + "/<int:vulnerability_id>", methods=["GET"])
@@ -412,6 +482,39 @@ def search_notifications():
     return jsonify(status="success", notifications=notifications)
 
 
+@app.route(NOTIFICATIONS_URL + "/deliveries", methods=["GET"])
+@roles_required(ADMIN, AUDITOR)
+def list_deliveries():
+    deliveries = notification_provider.list_deliveries(request.args.to_dict())
+    return jsonify(status="success", deliveries=deliveries)
+
+
+@app.route(NOTIFICATIONS_URL + "/deliveries/dispatch", methods=["POST"])
+@admin_required
+def dispatch_deliveries():
+    return jsonify(status="success", message="Pending deliveries processed",
+                   result=notification_provider.dispatch(g.actor))
+
+
+@app.route(NOTIFICATIONS_URL + "/deliveries/<int:delivery_id>/retry", methods=["POST"])
+@admin_required
+def retry_delivery(delivery_id):
+    delivery = notification_provider.retry(delivery_id, g.actor)
+    return jsonify(status="success", message="Delivery queued again", delivery=delivery)
+
+
+@app.route(NOTIFICATIONS_URL + "/workflow-alerts", methods=["GET"])
+@roles_required(ADMIN, AUDITOR)
+def list_workflow_alerts():
+    return jsonify(status="success", alerts=workflow_alerts.list_alerts())
+
+
+@app.route(NOTIFICATIONS_URL + "/workflow-alerts/scan", methods=["POST"])
+@admin_required
+def scan_workflows():
+    return jsonify(status="success", message="Workflow scan completed", result=workflow_alerts.scan(g.actor))
+
+
 @app.route(NOTIFICATIONS_URL + "/<int:notification_id>", methods=["GET"])
 @roles_required(ADMIN, ANALYST, AUDITOR, REGULAR)
 @notification_access_required
@@ -448,6 +551,13 @@ def list_playbooks():
     return jsonify(status="success", playbooks=playbooks_management.list_playbooks())
 
 
+@app.route(PLAYBOOKS_URL + "/recommendations", methods=["GET"])
+@roles_required(ADMIN, ANALYST, AUDITOR)
+def recommend_playbooks():
+    result = recommendations.recommend_playbooks(request.args.to_dict(), g.actor)
+    return jsonify(status="success", recommendation=result)
+
+
 @app.route(PLAYBOOKS_URL + "/<int:playbook_id>", methods=["GET"])
 @roles_required(ADMIN, ANALYST, AUDITOR)
 def get_playbook(playbook_id):
@@ -477,6 +587,7 @@ def delete_playbook(playbook_id):
 
 @app.route(INCIDENTS_URL, methods=["POST"])
 @roles_required(ADMIN, REGULAR)
+@rate_limited("incident_create")
 def create_incident():
     incident = incidents_management.create_incident(request.get_json(), g.actor)
     return jsonify(status="success", message="Incident created successfully", incident=incident), 201
@@ -538,6 +649,41 @@ def create_admin(full_name, username, email, department, password):
         message = error.message if isinstance(error, ApiError) else "Username or email already exists"
         raise click.ClickException(message) from error
     click.echo(f"Administrator {user['username']} created.")
+
+
+@app.cli.command("reset-mfa")
+@click.option("--username", prompt=True)
+def reset_mfa(username):
+    """Remove a user's second factor through a trusted local command."""
+    try:
+        mfa_management.reset(username)
+    except ApiError as error:
+        raise click.ClickException(error.message) from error
+    click.echo(f"MFA was reset for {username}.")
+
+
+@app.cli.command("run-worker")
+@click.option("--interval", default=30, show_default=True, type=click.IntRange(min=1),
+              help="Seconds between runs.")
+@click.option("--once", is_flag=True, help="Run one time and exit.")
+def run_worker(interval, once):
+    """Scan for stalled work and send queued external alerts."""
+    while True:
+        jobs = [("workflow scan", workflow_alerts.scan)]
+        if app.config["NOTIFICATION_PROVIDER_ENABLED"]:
+            jobs.append(("alert delivery", notification_provider.dispatch))
+        for name, job in jobs:
+            try:
+                click.echo(f"{name}: {job()}")
+            except Exception:
+                # One failed run, such as a locked database, must not stop the worker.
+                rollback_db()
+                app.logger.exception("Worker job failed: %s", name)
+        if once:
+            return
+        # Do not keep a database connection open while waiting.
+        close_db()
+        time.sleep(interval)
 
 
 if __name__ == "__main__":

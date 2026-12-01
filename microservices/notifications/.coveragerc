@@ -1,0 +1,17 @@
+[run]
+branch = True
+include =
+    ../../database/notifications.py
+    ../../database/notification_deliveries.py
+    ../../database/workflow_alerts.py
+    ../../services/notifications_management.py
+    ../../services/notification_provider.py
+    ../../services/workflow_alerts.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Notification and Alert Management coverage

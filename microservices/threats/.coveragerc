@@ -1,0 +1,15 @@
+[run]
+branch = True
+include =
+    ../../database/threats.py
+    ../../database/threat_enrichments.py
+    ../../services/threats_management.py
+    ../../services/threat_feed.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Threat Intelligence coverage

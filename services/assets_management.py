@@ -1,5 +1,8 @@
 """Asset management logic. HTTP routes are defined in app.py."""
 
+from flask import current_app
+
+import cache
 from database import assets
 from database.logs import record_activity
 from database.users import UserRepository
@@ -19,17 +22,22 @@ def find_asset(asset_id):
     return asset
 
 
+def cached_assets(key, load):
+    return cache.cached("assets", key, current_app.config["ASSET_CACHE_TTL_SECONDS"], load)
+
+
 def list_assets():
-    return assets.get_assets()
+    return cached_assets(["list"], assets.get_assets)
 
 
 def search_assets(filters):
     filters = validation.asset_search(filters)
-    return assets.search_assets(filters)
+    return cached_assets(["search", filters], lambda: assets.search_assets(filters))
 
 
 def get_asset(asset_id):
-    asset = find_asset(asset_id)
+    asset = cached_assets(["get", asset_id], lambda: find_asset(asset_id))
+    # Links are always read live because the incident and vulnerability services change them.
     asset.update(assets.get_asset_links(asset_id))
     return asset
 
@@ -40,6 +48,7 @@ def create_asset(data, actor):
     asset = assets.insert_asset(data)
     record_activity(actor, "ASSET_CREATED", f"Created asset {asset['asset_id']}: {asset['asset_name']}",
                     related_service="Asset Management")
+    cache.invalidate("assets")
     return asset
 
 
@@ -50,6 +59,7 @@ def update_asset(asset_id, data, actor):
     asset = assets.update_asset(asset_id, data)
     record_activity(actor, "ASSET_UPDATED", f"Updated asset {asset_id}: {asset['asset_name']}",
                     related_service="Asset Management")
+    cache.invalidate("assets")
     return asset
 
 
@@ -59,3 +69,4 @@ def delete_asset(asset_id, actor):
         raise ApiError("Asset not found", 404)
     record_activity(actor, "ASSET_DELETED", f"Deleted asset {asset_id}: {asset['asset_name']}",
                     related_service="Asset Management")
+    cache.invalidate("assets")

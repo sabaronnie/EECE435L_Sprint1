@@ -6,7 +6,8 @@ import secrets
 from flask import current_app
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from auth import ADMIN, REGULAR, token_hash
+from auth import ADMIN, REGULAR, require_recent_mfa, token_hash
+import cache
 from database import get_db
 from database.connection import utc_now
 from database.logs import record_activity
@@ -51,6 +52,8 @@ def register_user(data, actor):
             raise ApiError("Authentication is required", 401)
         if actor["role"] != ADMIN:
             raise ApiError("User does not have permission to perform this operation", 403)
+        # Creating a privileged account is as sensitive as changing a role.
+        require_recent_mfa()
     return create_user(data, actor)
 
 
@@ -94,7 +97,7 @@ def logout_user(session_id, actor):
 
 
 def list_users():
-    return [public_user(user) for user in UserRepository().all()]
+    return UserRepository().all_public()
 
 
 def get_user(username):
@@ -114,6 +117,8 @@ def update_user(user_id, data, actor):
         (data["full_name"], data["email"], users.department_id(data["department"]), user_id),
     )
     record_activity(actor, "USER_UPDATED", f"Updated user {user_id}")
+    # Cached assets include their owner's name.
+    cache.invalidate("assets")
     return public_user(users.by_id(user_id))
 
 

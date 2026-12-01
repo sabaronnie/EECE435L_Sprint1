@@ -22,6 +22,7 @@ NOTIFICATION_SEVERITIES = ("Low", "Medium", "High", "Critical")
 NOTIFICATION_STATUSES = ("Unread", "Read")
 PLAYBOOK_SEVERITIES = ("Low", "Medium", "High", "Critical")
 ACTION_STATUSES = ("Pending", "In Progress", "Completed")
+DELIVERY_STATUSES = ("Pending", "Sending", "Sent", "Failed")
 
 
 def text(data, field, maximum, minimum=1):
@@ -67,6 +68,23 @@ def password(data):
         raise ApiError("Password must include uppercase, lowercase, a digit, and a symbol")
     if any(ord(char) < 32 or ord(char) == 127 for char in value):
         raise ApiError("Password contains invalid characters")
+    return value
+
+
+def current_password(data):
+    """An existing password is only checked for shape; the stored hash decides whether it is right."""
+    fields(data, ("password",), ("password",))
+    value = data["password"]
+    if not isinstance(value, str) or not 1 <= len(value) <= 128:
+        raise ApiError("Password must be a non-empty string of at most 128 characters")
+    return value
+
+
+def mfa_code(data):
+    fields(data, ("code",), ("code",))
+    value = data["code"]
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{6}", value):
+        raise ApiError("code must be a string of exactly 6 digits")
     return value
 
 
@@ -461,3 +479,32 @@ def response_action_update(data):
     if "completion_date" in data:
         result["completion_date"] = timestamp(data, "completion_date")
     return result
+
+
+def query_number(data, field, default, maximum):
+    if field not in data:
+        return default
+    number = query_id(data, field)
+    if number > maximum:
+        raise ApiError(f"{field} must be from 1 to {maximum}")
+    return number
+
+
+def analytics_period(data):
+    fields(data, ("days",), ())
+    return query_number(data, "days", 30, 365)
+
+
+def remediation_limit(data):
+    fields(data, ("limit",), ())
+    return query_number(data, "limit", 10, 100)
+
+
+def playbook_recommendation(data):
+    fields(data, ("incident_id",), ("incident_id",))
+    return query_id(data, "incident_id")
+
+
+def delivery_search(data):
+    fields(data, ("status",), ())
+    return choice(data, "status", DELIVERY_STATUSES) if "status" in data else None

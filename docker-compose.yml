@@ -1,0 +1,172 @@
+# Runs the nine services, their worker, Redis, and the mock external providers.
+# First create the secrets with: python scripts/generate_env.py
+# Every service has its own image name, because building one name twice at once can fail.
+# Ports are open only on this computer. Secrets come from .env and go only to the services that use them.
+
+name: security-sprint2
+
+x-service: &service
+  restart: unless-stopped
+  networks: [security-network]
+  volumes:
+    - security-data:/data
+  depends_on:
+    database-setup:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+x-environment: &environment
+  APP_ENV: ${APP_ENV:-development}
+  DATABASE_TIMEOUT_SECONDS: ${DATABASE_TIMEOUT_SECONDS:-5}
+  REDIS_URL: redis://redis:6379/0
+  ENABLE_FAULT_INJECTION: ${ENABLE_FAULT_INJECTION:-false}
+  RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-20/60}
+  RATE_LIMIT_MFA: ${RATE_LIMIT_MFA:-5/60}
+  RATE_LIMIT_INCIDENT_CREATE: ${RATE_LIMIT_INCIDENT_CREATE:-30/60}
+  ASSET_CACHE_TTL_SECONDS: ${ASSET_CACHE_TTL_SECONDS:-60}
+  # Services that raise alerts only need to know whether to queue them; they never get the token.
+  NOTIFICATION_PROVIDER_ENABLED: "true"
+
+x-provider-environment: &provider-environment
+  NOTIFICATION_PROVIDER_URL: http://mock-notification-provider:8092/v1/messages
+  NOTIFICATION_PROVIDER_TOKEN: ${NOTIFICATION_PROVIDER_TOKEN:?Run scripts/generate_env.py first}
+  NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS:-4}
+  NOTIFICATION_RETRY_SECONDS: ${NOTIFICATION_RETRY_SECONDS:-30}
+  WORKFLOW_ACTION_THRESHOLD_MINUTES: ${WORKFLOW_ACTION_THRESHOLD_MINUTES:-1440}
+  WORKFLOW_ALERT_THRESHOLD_MINUTES: ${WORKFLOW_ALERT_THRESHOLD_MINUTES:-60}
+
+services:
+  # Creates the tables once, before the services start together.
+  database-setup:
+    build: {context: ., dockerfile: microservices/users/Dockerfile}
+    image: sprint2-database-setup
+    command: ["flask", "--app", "wsgi", "init-db"]
+    volumes:
+      - security-data:/data
+    healthcheck: {disable: true}
+    network_mode: none
+
+  # Services 1-3: Ronnie Saba
+  users:
+    <<: *service
+    image: sprint2-users
+    build: {context: ., dockerfile: microservices/users/Dockerfile}
+    ports: ["127.0.0.1:5101:8001"]
+    environment:
+      <<: *environment
+      MFA_ENCRYPTION_KEYS: ${MFA_ENCRYPTION_KEYS:?Run scripts/generate_env.py first}
+      MFA_ENFORCED: ${MFA_ENFORCED:-true}
+
+  assets:
+    <<: *service
+    image: sprint2-assets
+    build: {context: ., dockerfile: microservices/assets/Dockerfile}
+    ports: ["127.0.0.1:5102:8002"]
+    environment: *environment
+
+  incidents:
+    <<: *service
+    image: sprint2-incidents
+    build: {context: ., dockerfile: microservices/incidents/Dockerfile}
+    ports: ["127.0.0.1:5103:8003"]
+    environment: *environment
+
+  # Services 4-6: Tracy Ghosn
+  threats:
+    <<: *service
+    image: sprint2-threats
+    build: {context: ., dockerfile: microservices/threats/Dockerfile}
+    ports: ["127.0.0.1:5104:8004"]
+    environment:
+      <<: *environment
+      THREAT_FEED_URL: http://mock-threat-feed:8091/v1/indicators
+      THREAT_FEED_API_KEY: ${THREAT_FEED_API_KEY:?Run scripts/generate_env.py first}
+      THREAT_FEED_NAME: Mock Threat Feed
+
+  audit-logs:
+    <<: *service
+    image: sprint2-audit-logs
+    build: {context: ., dockerfile: microservices/audit_logs/Dockerfile}
+    ports: ["127.0.0.1:5105:8005"]
+    environment: *environment
+
+  reports:
+    <<: *service
+    image: sprint2-reports
+    build: {context: ., dockerfile: microservices/reports/Dockerfile}
+    ports: ["127.0.0.1:5106:8006"]
+    environment: *environment
+
+  # Services 7-9: Farid Abi Doumit
+  vulnerabilities:
+    <<: *service
+    image: sprint2-vulnerabilities
+    build: {context: ., dockerfile: microservices/vulnerabilities/Dockerfile}
+    ports: ["127.0.0.1:5107:8007"]
+    environment: *environment
+
+  notifications:
+    <<: *service
+    image: sprint2-notifications
+    build: {context: ., dockerfile: microservices/notifications/Dockerfile}
+    ports: ["127.0.0.1:5108:8008"]
+    environment:
+      <<: [*environment, *provider-environment]
+
+  playbooks:
+    <<: *service
+    image: sprint2-playbooks
+    build: {context: ., dockerfile: microservices/playbooks/Dockerfile}
+    ports: ["127.0.0.1:5109:8009"]
+    environment: *environment
+
+  # Scans for stalled work and sends queued alerts.
+  notification-worker:
+    <<: *service
+    image: sprint2-notification-worker
+    build: {context: ., dockerfile: microservices/notifications/Dockerfile}
+    command: ["flask", "--app", "wsgi", "run-worker", "--interval", "${WORKER_INTERVAL_SECONDS:-30}"]
+    # The worker has no HTTP server for the image's health check to call.
+    healthcheck: {disable: true}
+    environment:
+      <<: [*environment, *provider-environment]
+
+  # Holds only cache entries and rate-limit counters, so its data does not need to be kept.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-lru"]
+    networks: [security-network]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mock-threat-feed:
+    image: sprint2-mock-threat-feed
+    build: {context: mock_services}
+    restart: unless-stopped
+    command: ["gunicorn", "--bind", "0.0.0.0:8091", "--threads", "4", "threat_feed:create_app()"]
+    ports: ["127.0.0.1:5191:8091"]
+    networks: [security-network]
+    environment:
+      THREAT_FEED_API_KEY: ${THREAT_FEED_API_KEY:?Run scripts/generate_env.py first}
+
+  mock-notification-provider:
+    image: sprint2-mock-notification-provider
+    build: {context: mock_services}
+    restart: unless-stopped
+    command: ["gunicorn", "--bind", "0.0.0.0:8092", "--threads", "4", "notification_provider:create_app()"]
+    ports: ["127.0.0.1:5192:8092"]
+    networks: [security-network]
+    environment:
+      NOTIFICATION_PROVIDER_TOKEN: ${NOTIFICATION_PROVIDER_TOKEN:?Run scripts/generate_env.py first}
+
+networks:
+  security-network:
+
+volumes:
+  # Keeps the database when containers are removed. "docker compose down -v" deletes it.
+  security-data:

@@ -8,7 +8,7 @@ VULNERABILITY_STATUSES = ("Open", "Under Investigation", "In Progress", "Resolve
 THREAT_TYPES = ("IP Address", "Domain", "File Hash", "Malware Signature", "Other Indicators")
 
 
-def _complete_counts(values, categories):
+def complete_counts(values, categories):
     return {category: values.get(category, 0) for category in categories}
 
 
@@ -22,31 +22,36 @@ def summary_report():
     }
 
 
+# Every row belongs to exactly one group, so the reports below add up the grouped
+# counts for their totals instead of scanning the same table again.
+
+
 def incident_report():
+    by_severity = complete_counts(reports.grouped_count("incidents", "severity"), SEVERITIES)
     return {
-        "total_incidents": reports.count_rows("incidents"),
-        "incidents_by_severity": _complete_counts(reports.grouped_count("incidents", "severity"), SEVERITIES),
-        "incidents_by_status": _complete_counts(
+        "total_incidents": sum(by_severity.values()),
+        "incidents_by_severity": by_severity,
+        "incidents_by_status": complete_counts(
             reports.grouped_count("incidents", "status"), INCIDENT_STATUSES,
         ),
     }
 
 
 def asset_report():
+    by_type = reports.grouped_count("assets", "asset_type")
     return {
-        "total_assets": reports.count_rows("assets"),
+        "total_assets": sum(by_type.values()),
         "critical_assets": reports.critical_asset_count(),
-        "assets_by_type": reports.grouped_count("assets", "asset_type"),
+        "assets_by_type": by_type,
     }
 
 
 def threat_report():
+    by_severity = complete_counts(reports.grouped_count("threats", "severity_level"), SEVERITIES)
     return {
-        "total_threats": reports.count_rows("threats"),
-        "threats_by_severity": _complete_counts(
-            reports.grouped_count("threats", "severity_level"), SEVERITIES,
-        ),
-        "threats_by_type": _complete_counts(
+        "total_threats": sum(by_severity.values()),
+        "threats_by_severity": by_severity,
+        "threats_by_type": complete_counts(
             reports.grouped_count("threats", "threat_type"), THREAT_TYPES,
         ),
         "recent_threats": reports.recent_threats(),
@@ -54,15 +59,14 @@ def threat_report():
 
 
 def vulnerability_report():
+    by_severity = complete_counts(reports.grouped_count("vulnerabilities", "severity_level"), SEVERITIES)
     return {
-        "total_vulnerabilities": reports.count_rows("vulnerabilities"),
-        "vulnerabilities_by_severity": _complete_counts(
-            reports.grouped_count("vulnerabilities", "severity_level"), SEVERITIES,
-        ),
-        "vulnerabilities_by_status": _complete_counts(
+        "total_vulnerabilities": sum(by_severity.values()),
+        "vulnerabilities_by_severity": by_severity,
+        "vulnerabilities_by_status": complete_counts(
             reports.grouped_count("vulnerabilities", "status"), VULNERABILITY_STATUSES,
         ),
-        "critical_vulnerabilities": reports.critical_vulnerability_count(),
+        "critical_vulnerabilities": by_severity["Critical"],
     }
 
 

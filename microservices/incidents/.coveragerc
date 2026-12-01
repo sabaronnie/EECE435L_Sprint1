@@ -1,0 +1,15 @@
+[run]
+branch = True
+include =
+    ../../rate_limit.py
+    ../../database/incidents.py
+    ../../database/investigation_notes.py
+    ../../services/incidents_management.py
+
+[report]
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
+title = Incident Management coverage

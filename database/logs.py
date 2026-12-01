@@ -1,6 +1,6 @@
 """System audit schema and activity writes. Logs cannot be edited."""
 
-from database.connection import get_db, utc_now
+from database.connection import fetch_dicts, get_db, prefix_range, utc_now
 
 
 def create_table(conn):
@@ -24,6 +24,12 @@ def create_table(conn):
     if "actor_user_id" not in columns:
         conn.execute("ALTER TABLE logs ADD COLUMN actor_user_id INTEGER")
         conn.execute("UPDATE logs SET actor_user_id = user_id WHERE actor_user_id IS NULL")
+    # These match the exact expressions and groupings used by the queries below and by reports.
+    conn.execute("""CREATE INDEX IF NOT EXISTS idx_logs_effective_user
+        ON logs(COALESCE(user_id, actor_user_id))""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_logs_action ON logs(action_performed)")
+    conn.execute("""CREATE INDEX IF NOT EXISTS idx_logs_severity_time
+        ON logs(severity_level, timestamp)""")
     # The account foreign key may clear user_id on account deletion; actor_user_id preserves the original ID.
     conn.execute("""CREATE TRIGGER prevent_log_changes
         BEFORE UPDATE ON logs WHEN
@@ -61,15 +67,13 @@ def get_log_by_id(log_id):
 
 
 def get_logs():
-    rows = get_db().execute("SELECT * FROM logs ORDER BY log_id").fetchall()
-    return [_log_dict(row) for row in rows]
+    return _log_dicts(get_db().execute("SELECT * FROM logs ORDER BY log_id"))
 
 
 def get_logs_by_user(user_id):
-    rows = get_db().execute(
+    return _log_dicts(get_db().execute(
         "SELECT * FROM logs WHERE COALESCE(user_id, actor_user_id) = ? ORDER BY log_id", (user_id,),
-    ).fetchall()
-    return [_log_dict(row) for row in rows]
+    ))
 
 
 def search_logs(filters):
@@ -82,14 +86,17 @@ def search_logs(filters):
     for field, value in filters.items():
         column = columns[field]
         if field == "date":
-            conditions.append(f"substr({column}, 1, 10) = ?")
+            # A range can use an index on timestamp, but substr(timestamp, 1, 10) cannot.
+            conditions.append(f"{column} >= ? AND {column} < ?")
+            values.extend(prefix_range(value))
+            continue
         elif field in ("action", "related_service"):
             conditions.append(f"instr(lower({column}), lower(?)) > 0")
         else:
             conditions.append(f"{column} = ?")
         values.append(value)
     query = "SELECT * FROM logs WHERE " + " AND ".join(conditions) + " ORDER BY log_id"
-    return [_log_dict(row) for row in get_db().execute(query, values).fetchall()]
+    return _log_dicts(get_db().execute(query, values))
 
 
 def _log_dict(row):
@@ -97,6 +104,14 @@ def _log_dict(row):
     if result.get("actor_user_id") is not None:
         result["user_id"] = result["actor_user_id"]
     return result
+
+
+def _log_dicts(cursor):
+    results = fetch_dicts(cursor)
+    for result in results:
+        if result["actor_user_id"] is not None:
+            result["user_id"] = result["actor_user_id"]
+    return results
 
 
 def delete_log(log_id):
