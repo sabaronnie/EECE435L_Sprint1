@@ -1,0 +1,694 @@
+{
+	"info": {
+		"_postman_id": "1bd82b22-2af9-4058-b66a-6874f60266fd",
+		"name": "Sprint II - Farid Abi Doumit - HTTP Status Codes (Services 7-9)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Service 7 - Vulnerability Management",
+			"item": [
+				{
+					"name": "[400] Create with an invalid CVE identifier",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5107/api/FaridAbiDoumit/vulnerabilities",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5107",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"vulnerabilities"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Invalid record test\",\n  \"description\": \"Checks the validation\",\n  \"cve_identifier\": \"BAD\",\n  \"cvss_score\": 7.5,\n  \"severity\": \"High\",\n  \"affected_asset_id\": 1,\n  \"discovery_source\": \"Manual review\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[401] List without a token",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://127.0.0.1:5107/api/FaridAbiDoumit/vulnerabilities",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5107",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"vulnerabilities"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[403] Update as an auditor",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{auditorToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5107/api/FaridAbiDoumit/vulnerabilities/1",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5107",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"vulnerabilities",
+								"1"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\"status\":\"Under Investigation\"}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[404] Get a vulnerability that does not exist",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5107/api/FaridAbiDoumit/vulnerabilities/99999",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5107",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"vulnerabilities",
+								"99999"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[500] Injected server fault",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							},
+							{
+								"key": "X-Fault-Injection",
+								"value": "error"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5107/api/FaridAbiDoumit/vulnerabilities",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5107",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"vulnerabilities"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[503] Database locked",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5107/api/FaridAbiDoumit/vulnerabilities",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5107",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"vulnerabilities"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Service 8 - Notification and Alert Management",
+			"item": [
+				{
+					"name": "[400] Create with missing fields",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5108/api/FaridAbiDoumit/notifications",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5108",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"notifications"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\"user_id\":\"abc\"}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[401] Search without a token",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://127.0.0.1:5108/api/FaridAbiDoumit/notifications/search?status=Unread",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5108",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"notifications",
+								"search"
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "Unread"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[403] Delivery records as an analyst",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{analystToken}}"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5108/api/FaridAbiDoumit/notifications/deliveries",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5108",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"notifications",
+								"deliveries"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[404] Get a notification that does not exist",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5108/api/FaridAbiDoumit/notifications/99999",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5108",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"notifications",
+								"99999"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[500] Injected server fault",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							},
+							{
+								"key": "X-Fault-Injection",
+								"value": "error"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5108/api/FaridAbiDoumit/notifications/search?status=Unread",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5108",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"notifications",
+								"search"
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "Unread"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[503] Database locked",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5108/api/FaridAbiDoumit/notifications/search?status=Unread",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5108",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"notifications",
+								"search"
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "Unread"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Service 9 - Security Playbook and Response Automation",
+			"item": [
+				{
+					"name": "[400] Create with an empty name",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5109/api/FaridAbiDoumit/playbooks",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5109",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"playbooks"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"playbook_name\": \"\",\n  \"description\": \"Empty name test\",\n  \"incident_category\": \"Malware\",\n  \"severity\": \"High\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[401] List without a token",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://127.0.0.1:5109/api/FaridAbiDoumit/playbooks",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5109",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"playbooks"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[403] Delete as an auditor",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{auditorToken}}"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5109/api/FaridAbiDoumit/playbooks/1",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5109",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"playbooks",
+								"1"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[404] Get a playbook that does not exist",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5109/api/FaridAbiDoumit/playbooks/99999",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5109",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"playbooks",
+								"99999"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[500] Injected server fault",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							},
+							{
+								"key": "X-Fault-Injection",
+								"value": "error"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5109/api/FaridAbiDoumit/playbooks",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5109",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"playbooks"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "[503] Database locked",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "http://127.0.0.1:5109/api/FaridAbiDoumit/playbooks",
+							"protocol": "http",
+							"host": [
+								"127",
+								"0",
+								"0",
+								"1"
+							],
+							"port": "5109",
+							"path": [
+								"api",
+								"FaridAbiDoumit",
+								"playbooks"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Logs in the demo accounts once every 10 minutes and keeps the tokens in collection variables.",
+					"const roles = [",
+					"  [\"adminToken\", pm.collectionVariables.get(\"adminUsername\"), pm.collectionVariables.get(\"adminPassword\")],",
+					"  [\"analystToken\", pm.collectionVariables.get(\"analystUsername\"), pm.collectionVariables.get(\"analystPassword\")],",
+					"  [\"auditorToken\", pm.collectionVariables.get(\"auditorUsername\"), pm.collectionVariables.get(\"auditorPassword\")]",
+					"];",
+					"const fresh = Date.now() - Number(pm.collectionVariables.get(\"tokensAt\") || 0) < 10 * 60 * 1000;",
+					"if (!fresh) {",
+					"  roles.forEach(([key, user, password]) => {",
+					"    pm.sendRequest({",
+					"      url: \"http://127.0.0.1:5101/api/RonnieSaba/users/login\",",
+					"      method: \"POST\",",
+					"      header: { \"Content-Type\": \"application/json\" },",
+					"      body: { mode: \"raw\", raw: JSON.stringify({ identifier: user, password: password }) }",
+					"    }, (err, res) => {",
+					"      if (!err && res.code === 200) { pm.collectionVariables.set(key, res.json().token); }",
+					"    });",
+					"  });",
+					"  pm.collectionVariables.set(\"tokensAt\", String(Date.now()));",
+					"}"
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "adminUsername",
+			"value": "farid.admin"
+		},
+		{
+			"key": "adminPassword",
+			"value": ""
+		},
+		{
+			"key": "analystUsername",
+			"value": "lina.analyst"
+		},
+		{
+			"key": "analystPassword",
+			"value": ""
+		},
+		{
+			"key": "auditorUsername",
+			"value": "omar.auditor"
+		},
+		{
+			"key": "auditorPassword",
+			"value": ""
+		},
+		{
+			"key": "adminToken",
+			"value": ""
+		},
+		{
+			"key": "analystToken",
+			"value": ""
+		},
+		{
+			"key": "auditorToken",
+			"value": ""
+		},
+		{
+			"key": "tokensAt",
+			"value": "0"
+		}
+	]
+}
