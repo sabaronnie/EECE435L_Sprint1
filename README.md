@@ -558,7 +558,7 @@ For each service, retain representative successful requests, validation errors, 
 
 After sending a real request, use Postman's **Save Response / Save as example** action to save the actual request/response pair. Capture both request and response for report screenshots, with captions naming the contributor, endpoint, and purpose. Saved examples do not re-execute requests or prove the current server state.
 
-Export the collection and environment as JSON using Postman's [export instructions](https://learning.postman.com/docs/getting-started/importing-and-exporting/exporting-data/). Exported artifacts can be placed under `postman/` for sharing: the Sprint I collections are in `postman/`, and the Sprint II status-code collections and Docker Compose environment are in `postman/sprint2/`. Remove actual passwords and session tokens before sharing; retain variable names and placeholder values. IDs and response contents should come from the running implementation, not copied illustrative payloads.
+Export the collection and environment as JSON using Postman's [export instructions](https://learning.postman.com/docs/getting-started/importing-and-exporting/exporting-data/). Exported artifacts can be placed under `postman/` for sharing: the Sprint I collections are in `postman/sprint1/`, and the Sprint II status-code collections and Docker Compose environment are in `postman/sprint2/`. Remove actual passwords and session tokens before sharing; retain variable names and placeholder values. IDs and response contents should come from the running implementation, not copied illustrative payloads.
 
 ### Common setup problems
 
